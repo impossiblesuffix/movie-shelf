@@ -383,6 +383,7 @@
       box-shadow: var(--sh-sm);
       transition: box-shadow var(--ease);
     }
+    .card-cover.fmt-bluray { aspect-ratio: 3/4; }
 
     /* Hover effects only on pointer devices — prevents accidental highlights while scrolling on touch */
     @media (hover: hover) {
@@ -490,6 +491,7 @@
     .qi-num  { font-size: 12px; font-weight: 700; color: var(--text-3); min-width: 18px; text-align: center; }
 
     .qi-cover { width: 60px; height: 90px; border-radius: var(--r-sm); overflow: hidden; flex-shrink: 0; }
+    .qi-cover.fmt-bluray { height: 80px; }
     .qi-cover img { width: 100%; height: 100%; object-fit: cover; }
     .qi-cover-ph  { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
 
@@ -882,8 +884,9 @@
     .dp-cover {
       width: 88px; height: 132px; border-radius: var(--r);
       overflow: hidden; background: var(--border); flex-shrink: 0;
-      box-shadow: var(--sh-md);
     }
+    .dp-cover.fmt-bluray { height: 117px; }
+    .dp-cover { box-shadow: var(--sh-md); }
 
     .dp-cover img { width: 100%; height: 100%; object-fit: cover; }
 
@@ -1150,6 +1153,20 @@
         <div class="fg">
           <label class="fl">genre</label>
           <input class="fi" id="f-genre" type="text" placeholder="Action, Drama, Sci-Fi…">
+        </div>
+        <div class="fg">
+          <label class="fl">edition</label>
+          <div style="display:flex;gap:8px">
+            <input class="fi" id="f-edition" type="text" placeholder="Criterion, Director's Cut, 4K UHD…" style="flex:1">
+          </div>
+        </div>
+        <div class="fg">
+          <label class="fl">barcode (UPC) — auto-fills edition</label>
+          <div style="display:flex;gap:8px">
+            <input class="fi" id="f-upc" type="text" placeholder="e.g. 715515088824" style="flex:1" oninput="onUpcInput(this.value)">
+            <button class="btn btn-ghost btn-sm" onclick="lookupUpc()" id="upc-btn">look up</button>
+          </div>
+          <div id="upc-msg" style="font-size:11px;color:var(--text-3);margin-top:4px;min-height:14px"></div>
         </div>
       </div>
       <div class="modal-ft">
@@ -1437,16 +1454,15 @@
     function bookCardHTML(book, draggable = false, queuePos = 0) {
       const drag = draggable ? `draggable="true"` : '';
       const badge = book.status === 'queue' ? `<div class="card-status-badge queue">#${queuePos}</div>` : '';
-      const fmtBadge = `<div class="format-badge ${book.format||'dvd'}">${book.format==='bluray'?'BLU-RAY':'DVD'}</div>`;
+      const fmt = book.format || 'dvd';
       return `<div class="card status-${book.status} ${book.watched?'finished':''} ${selectedBookIds.has(book.id)?'selected':''}" data-id="${esc(book.id)}" ${drag} onclick="openDetail('${esc(book.id)}')">
-        <div class="card-cover">
+        <div class="card-cover fmt-${fmt}">
           ${coverInlineHTML(book)}
           <div class="lib-title-overlay">${esc(book.title)}</div>
           <button class="qf-btn" onclick="quickFinish('${esc(book.id)}',event)" title="${book.watched?'Mark as unwatched':'Mark as watched'}">✓</button>
         </div>
         <div class="sel-check"><span class="sel-check-mark">✓</span></div>
         ${badge}
-        ${fmtBadge}
         <div class="card-info">
           <div class="card-title">${esc(book.title)}</div>
           <div class="card-author">${esc(book.author)}</div>
@@ -1459,6 +1475,7 @@
 
     function queueItemHTML(book, i, total) {
       const [c1, c2] = bookPalette(book.title);
+      const fmt = book.format || 'dvd';
       const coverInner = book.coverUrl
         ? `<img src="${esc(coverSrc(book.coverUrl))}" alt="" loading="lazy">`
         : `<div class="qi-cover-ph" style="background:linear-gradient(140deg,${c1},${c2})"><span style="font-size:13px;font-weight:700;color:rgba(255,255,255,.8)">${esc(initials(book.title))}</span></div>`;
@@ -1467,11 +1484,11 @@
       const selected = selectedBookIds.has(book.id);
       return `<div class="qi${selected ? ' selected' : ''}" data-id="${esc(book.id)}" onclick="${selectMode ? `toggleBookSelection('${esc(book.id)}')` : `openDetail('${esc(book.id)}')`}">
         <div class="qi-num">${i+1}</div>
-        <div class="qi-cover">${coverInner}</div>
+        <div class="qi-cover fmt-${fmt}">${coverInner}</div>
         <div class="sel-check"><span class="sel-check-mark">✓</span></div>
         <div class="qi-meta">
           <div class="qi-title">${esc(book.title)}</div>
-          <div class="qi-author">${esc(book.author)}</div>
+          <div class="qi-author">${book.edition ? esc(book.edition) : (book.author ? esc(book.author) : '')}</div>
         </div>
         ${selectMode ? '' : `<div class="qi-actions">${upBtn}${downBtn}</div>`}
       </div>`;
@@ -1479,6 +1496,7 @@
 
     function wishlistItemHTML(book, i, total) {
       const [c1, c2] = bookPalette(book.title);
+      const fmt = book.format || 'dvd';
       const coverInner = book.coverUrl
         ? `<img src="${esc(coverSrc(book.coverUrl))}" alt="" loading="lazy">`
         : `<div class="qi-cover-ph" style="background:linear-gradient(140deg,${c1},${c2})"><span style="font-size:13px;font-weight:700;color:rgba(255,255,255,.8)">${esc(initials(book.title))}</span></div>`;
@@ -1487,11 +1505,11 @@
       const selected = selectedBookIds.has(book.id);
       return `<div class="qi wl-item${selected ? ' selected' : ''}" data-id="${esc(book.id)}" onclick="${selectMode ? `toggleBookSelection('${esc(book.id)}')` : `openDetail('${esc(book.id)}')`}">
         <div class="qi-num">${i+1}</div>
-        <div class="qi-cover">${coverInner}</div>
+        <div class="qi-cover fmt-${fmt}">${coverInner}</div>
         <div class="sel-check"><span class="sel-check-mark">✓</span></div>
         <div class="qi-meta">
           <div class="qi-title">${esc(book.title)}</div>
-          <div class="qi-author">${esc(book.author)}</div>
+          <div class="qi-author">${book.edition ? esc(book.edition) : (book.author ? esc(book.author) : '')}</div>
         </div>
         ${selectMode ? '' : `<div class="qi-actions">${upBtn}${downBtn}</div>`}
       </div>`;
@@ -1765,10 +1783,11 @@
       document.getElementById('add-overlay').classList.remove('open');
       clearTimeout(srTimer);
       const w = document.getElementById('dup-warning'); if (w) w.innerHTML = '';
+      const m = document.getElementById('upc-msg'); if (m) { m.textContent = ''; m.style.color = ''; }
     }
 
     function clearForms() {
-      ['si','f-title','f-author','f-cover','f-year','f-pages','f-genre'].forEach(id => {
+      ['si','f-title','f-author','f-cover','f-year','f-pages','f-genre','f-edition','f-upc'].forEach(id => {
         const el = document.getElementById(id);
         if (el) { el.value = ''; el.classList.remove('err'); }
       });
@@ -1785,6 +1804,36 @@
     }
 
     // ── SEARCH ────────────────────────────────────────────────────────────────
+
+    function onUpcInput(val) {
+      document.getElementById('upc-msg').textContent = '';
+    }
+
+    async function lookupUpc() {
+      const upc = (document.getElementById('f-upc')?.value || '').trim().replace(/\D/g,'');
+      const msg = document.getElementById('upc-msg');
+      if (!upc) { msg.textContent = 'enter a barcode number first'; return; }
+      msg.textContent = 'looking up…';
+      const btn = document.getElementById('upc-btn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${upc}`);
+        const data = await res.json();
+        const item = data.items?.[0];
+        if (!item) { msg.textContent = 'not found — try entering edition manually'; return; }
+        const titleEl   = document.getElementById('f-title');
+        const editionEl = document.getElementById('f-edition');
+        if (titleEl && !titleEl.value && item.title) titleEl.value = item.title;
+        if (editionEl && item.title) editionEl.value = item.title;
+        msg.style.color = 'var(--accent)';
+        msg.textContent = `found: ${item.title}`;
+        checkDuplicateInForm();
+      } catch(e) {
+        msg.textContent = 'lookup failed — check connection';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
 
     function onSearch(val) {
       clearTimeout(srTimer);
@@ -1881,15 +1930,16 @@
         setTimeout(() => el.classList.remove('err'), 2200);
         return;
       }
-      const author   = document.getElementById('f-author').value.trim() || 'Unknown author';
+      const author   = document.getElementById('f-author').value.trim() || '';
       const coverUrl = document.getElementById('f-cover').value.trim() || null;
       const year     = parseInt(document.getElementById('f-year').value) || null;
       const pages    = parseInt(document.getElementById('f-pages').value) || null;
       const genre    = document.getElementById('f-genre').value.trim() || '';
+      const edition  = document.getElementById('f-edition').value.trim() || '';
 
       const book = {
         id: `b${uid++}`,
-        title, author, coverUrl, year, runtime: pages, genre,
+        title, author, coverUrl, year, runtime: pages, genre, edition,
         notes: '', rating: 0,
         status: destVal,
         watched: destVal === 'done',
@@ -1945,12 +1995,13 @@
       if (b.runtime)     metaItems.push(mi('runtime', `${b.runtime} min`));
       if (b.dateWatched||b.dateFinished) metaItems.push(mi('watched', fmtDate(b.dateWatched||b.dateFinished)));
       metaItems.push(`<div class="dp-mi"><div class="dp-mi-lbl">format</div><div class="dp-mi-val"><button onclick="toggleFormat('${esc(b.id)}')" style="background:none;border:none;cursor:pointer;font-family:inherit;font-size:12px;color:var(--text-2);padding:0;font-weight:700">${(b.format||'dvd')==='bluray'?'Blu-ray':'DVD'}</button></div></div>`);
+      metaItems.push(`<div class="dp-mi" style="flex-basis:100%"><div class="dp-mi-lbl">edition</div><div class="dp-mi-val"><input class="mi-edit" value="${esc(b.edition||'')}" placeholder="Criterion, Director's Cut…" oninput="setEdition('${esc(b.id)}',this.value)"></div></div>`);
       metaItems.push(`<div class="dp-mi"><div class="dp-mi-lbl">genre</div><div class="dp-mi-val"><input class="mi-edit" value="${esc(b.genre||'')}" placeholder="add genre…" oninput="setGenre('${esc(b.id)}',this.value)"></div></div>`);
 
       document.getElementById('dp-body').innerHTML = `
         <div class="dp-cover-row">
           <div>
-            <div class="dp-cover">${coverContent}</div>
+            <div class="dp-cover fmt-${b.format||'dvd'}">${coverContent}</div>
             <button class="cover-change-btn" onclick="openCoverSearch('${esc(b.id)}')">change cover</button>
           </div>
           <div class="dp-title-section">
@@ -2083,6 +2134,11 @@
     function setGenre(id, val) {
       const b = books.find(x => x.id === id);
       if (b) { b.genre = val; save(); }
+    }
+
+    function setEdition(id, val) {
+      const b = books.find(x => x.id === id);
+      if (b) { b.edition = val; save(); }
     }
 
     // ── CUSTOM SHELVES ────────────────────────────────────────────────────────
